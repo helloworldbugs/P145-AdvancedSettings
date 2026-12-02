@@ -43,6 +43,11 @@ public final class HookManager {
 
     private static final String[] SCRIPTS = {"hook_icc.js", "hook_volume_all.js"};
 
+    /** APK assets 里内嵌的注入器文件名 */
+    private static final String INJECTOR = "frida-inject16";
+    /** assets 里 frida-inject16 的精确字节数，用于校验解出是否完整 */
+    private static final long INJECTOR_SIZE = 53441360L;
+
     public static final class TS {
         public int pid;
         public boolean injected;
@@ -61,6 +66,10 @@ public final class HookManager {
         public String lastError = "";
         /** 5555 端口的 iptables 规则数；-1 = 未知 */
         public int fwRules = -1;
+        /** 检测到别的 Frida agent 也在注入我们的目标进程 */
+        public boolean fridaConflict;
+        /** 冲突详情 */
+        public String conflictDetail = "";
         public boolean iccOn;
         public boolean volOn;
         public long at;
@@ -95,6 +104,8 @@ public final class HookManager {
             sb.append("\"guard\":").append(guardRunning).append(',');
             sb.append("\"icc_on\":").append(iccOn).append(',');
             sb.append("\"vol_on\":").append(volOn).append(',');
+            sb.append("\"frida_conflict\":").append(fridaConflict).append(',');
+            sb.append("\"conflict_detail\":\"").append(esc(conflictDetail)).append("\",");
             sb.append("\"hooks\":{");
             boolean first = true;
             for (Map.Entry<String, TS> e : targets.entrySet()) {
@@ -193,6 +204,196 @@ public final class HookManager {
         return true;
     }
 
+    /**
+     * 确保 frida-inject16 已部署到 WORK。
+     *
+     * 优先级：
+     *   1. WORK 里已有且大小正确 -> 直接用
+     *   2. WORK 里存在但大小不符（旧版/半截）-> 删掉重来
+     *   3. 其它候选路径（用户手工放的）-> 复制过来
+     *   4. 都不行 -> 从 APK assets 解出（内嵌 16.7.19，51 MB）
+     *
+     * 有了这一步，用户装完 APK 即可用，不再需要手动 push 51 MB 二进制。
+     *
+     * @return 可执行的注入器路径；失败返回 null
+     */
+    public static String ensureInjector(Context ctx) {
+        String own = WORK + "/" + INJECTOR;
+        String sz = Root.out("stat -c %s " + own + " 2>/dev/null", 8000).trim();
+        if (String.valueOf(INJECTOR_SIZE).equals(sz)) {
+            Root.out("chmod 755 " + own, 5000);
+            return own;
+        }
+        if (!sz.isEmpty()) {
+            log("已有 frida 大小不符(" + sz + ")，重新解出");
+            Root.out("rm -f " + own, 5000);
+        }
+        for (String c : INJECTOR_CANDIDATES) {
+            if (own.equals(c)) {
+                continue;
+            }
+            String csz = Root.out("stat -c %s " + c + " 2>/dev/null", 5000).trim();
+            if (!csz.isEmpty() && Root.test("cp " + c + " " + own + " && chmod 755 " + own, 90000)) {
+                log("从 " + c + " 复制就位");
+                return own;
+            }
+        }
+        synchronized (LOCK) {
+            File tmp = new File(ctx.getCacheDir(), INJECTOR + ".tmp");
+            try {
+                log("从 APK 解出 frida-inject16（51 MB，首次约 10 秒）...");
+                Root.sh("mkdir -p " + WORK, 8000);
+                try (InputStream in = ctx.getAssets().open(INJECTOR);
+                     FileOutputStream fos = new FileOutputStream(tmp)) {
+                    byte[] buf = new byte[65536];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        fos.write(buf, 0, n);
+                    }
+                }
+                Root.R r = Root.sh("cp " + tmp.getAbsolutePath() + " " + own
+                        + " && chmod 755 " + own + " && stat -c %s " + own, 90000);
+                if (!r.ok()) {
+                    log("frida 解出失败: " + r.out);
+                    return null;
+                }
+                String got = r.out.trim();
+                if (!String.valueOf(INJECTOR_SIZE).equals(got)) {
+                    log("frida 解出后大小不符: " + got);
+                    return null;
+                }
+                log("frida-inject16 已就位 -> " + own);
+                return own;
+            } catch (Throwable e) {
+                log("frida 解出异常: " + e);
+                return null;
+            } finally {
+                if (tmp.exists() && !tmp.delete()) {
+                    Log.w(TAG, "临时文件删除失败: " + tmp);
+                }
+            }
+        }
+    }
+
+    /** Frida 冲突检测结果 */
+    public static final class Conflict {
+        /** 目标进程里已经有 agent，但这不可能是 injector 注的 */
+        public boolean found;
+        public String detail = "";
+    }
+
+    /** pkg -> 该进程内存里 frida-agent 的映射行数（缓存 20 秒） */
+    private static Map<String, Integer> agentCounts = new HashMap<>();
+    private static int evccScripts;
+    private static long lastConflictAt;
+
+    /**
+     * 扫码各目标进程内存里有没有 frida-agent，以及 EVCC 是否留着看护脚本。
+     *
+     * 车机上和我们 4 个目标重叠的常见是 EVCC（自带 frida，脚本 icc_mute / vol_car /
+     * vol_keyserver / vol_knob）。两套 agent 注入同一进程会互相覆盖 hook 链 ——
+     * 2026-11-06 实测把 DuerOS 打到 SIGSEGV（崩在 frida-agent 的 sscanf）。
+     *
+     * 结果缓存 20 秒，避免每次 tick 都读 /proc。
+     */
+    private static void scanAgents() {
+        long now = System.currentTimeMillis();
+        if (now - lastConflictAt < 20000) {
+            return;
+        }
+        lastConflictAt = now;
+        Map<String, Integer> m = new HashMap<>();
+        int ev = 0;
+        try {
+            StringBuilder pkgs = new StringBuilder();
+            for (Targets.T tg : Targets.ALL) {
+                if (pkgs.length() > 0) {
+                    pkgs.append(' ');
+                }
+                pkgs.append(tg.pkg);
+            }
+            String cmd = "for pkg in " + pkgs + "; do p=$(pidof $pkg); "
+                    + "if [ -n \"$p\" ]; then "
+                    + "n=$(tr ' ' '\\n' < /proc/$p/maps 2>/dev/null | grep -c frida-agent); "
+                    + "echo \"CF $pkg $n\"; fi; done; "
+                    + "echo \"EV $(ls /data/local/tmp/evcc/frida/*.sh 2>/dev/null | wc -l)\"";
+            String out = Root.out(cmd, 15000);
+            for (String line : out.split("\n")) {
+                line = line.trim();
+                if (line.startsWith("CF ")) {
+                    String[] p = line.split("\\s+");
+                    if (p.length >= 3) {
+                        try {
+                            m.put(p[1], Integer.parseInt(p[2]));
+                        } catch (Exception ignored) {
+                        }
+                    }
+                } else if (line.startsWith("EV ")) {
+                    try {
+                        ev = Integer.parseInt(line.substring(3).trim());
+                    } catch (Exception ignored) {
+                    }
+                }
+            }
+        } catch (Throwable t) {
+            Log.w(TAG, "agent 扫描失败", t);
+        }
+        agentCounts = m;
+        evccScripts = ev;
+    }
+
+    /**
+     * 结合注入状态判断是否冲突。
+     *
+     * 判据：<br>
+     *   n >= 2                -> 多份 agent，一定有别人的<br>
+     *   n == 1 且我们没注入成功 -> 别人的<br>
+     *   n == 1 且我们注入成功   -> 我们自己的，正常
+     */
+    public static Conflict evaluateConflict(Status st) {
+        scanAgents();
+        Conflict c = new Conflict();
+        StringBuilder detail = new StringBuilder();
+        for (Map.Entry<String, Integer> e : agentCounts.entrySet()) {
+            String pkg = e.getKey();
+            int n = e.getValue();
+            if (n <= 0) {
+                continue;
+            }
+            boolean ours = false;
+            for (Targets.T tg : Targets.ALL) {
+                if (tg.pkg.equals(pkg)) {
+                    TS ts = st.targets.get(tg.key);
+                    ours = ts != null && ts.injected;
+                    break;
+                }
+            }
+            if (n >= 2) {
+                detail.append(pkg).append(" 有 ").append(n).append(" 份 agent; ");
+            } else if (!ours) {
+                detail.append(pkg).append(" 已有别人的 agent; ");
+            }
+        }
+        if (detail.length() > 0) {
+            c.found = true;
+            c.detail = detail.toString();
+            if (evccScripts > 0) {
+                c.detail = c.detail + "EVCC 有 " + evccScripts + " 个 frida 看护脚本";
+            }
+        }
+        return c;
+    }
+
+    /** 兼容旧调用：只做一次扫描，不结合状态 */
+    public static Conflict checkConflict() {
+        scanAgents();
+        Conflict c = new Conflict();
+        if (!agentCounts.isEmpty()) {
+            c.found = true;
+            c.detail = agentCounts.toString();
+        }
+        return c;
+    }
     private static String resolveInjector() {
         String own = WORK + "/frida-inject16";
         if (Root.test("test -x " + own, 4000)) {
@@ -403,6 +604,13 @@ public final class HookManager {
             } catch (Exception e) {
                 st.lastError = String.valueOf(e.getMessage());
                 log("同步异常: " + e);
+            }
+            // 冲突检测：目标进程里有别人的 Frida agent 时只告警，不抢注
+            try {
+                Conflict cf = evaluateConflict(st);
+                st.fridaConflict = cf.found;
+                st.conflictDetail = cf.detail;
+            } catch (Throwable ignored) {
             }
             st.at = System.currentTimeMillis();
             writeStatusFile(st);

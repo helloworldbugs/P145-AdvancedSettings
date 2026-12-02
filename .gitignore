@@ -31,5 +31,9 @@ keys/
 .DS_Store
 Thumbs.db
 
+# Frida 注入器（51 MB，不随 git 分发；由 build.ps1 从本地备份或 Release 附件获取）
+assets/frida-inject16
+assets/frida-inject16-*
+
 # 历史资料 / 反编译产物（2026-11-12 从 D:\ARM\Auto 收纳进来，约 900 MB，不参与构建）
 reference/

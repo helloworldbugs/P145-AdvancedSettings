@@ -17,8 +17,8 @@
 - **可视化面板** —— 状态、性能、命令、更新都在同一块屏上
 
 - 包名：`com.p145.advancedsettings`
-- 当前版本：**2.4**（versionCode 15，以 `AndroidManifest.xml` 为准）
-- APK 体积：约 82 KB
+- 当前版本：**2.5.0**（versionCode 18，以 `AndroidManifest.xml` 为准）
+- APK 体积：约 22 MB（内嵌 frida-inject16 16.7.19，装完即用）
 - 目标设备：Android 9（API 28）、1920×1080、density 160、adbd 常驻 root
 
 具体能力见下方「[功能一览](#一功能一览)」，会随版本持续增加。
@@ -39,6 +39,8 @@
 | **检查更新** | 读 Gitee 的 `version.json`，有新版直接下载并 `pm install -r` 静默安装 |
 | 广播 / 命令文件 | `am broadcast -a com.p145.adv.XXX`，或往 `/data/local/p145adv/cmd` 写一行命令 |
 | 状态可视化 | ADB 通道 / Root / Frida 运行时 / 防火墙 / 每个目标进程的注入状态与 PID |
+| **内嵌 Frida，装完即用** | APK 自带 `frida-inject16` 16.7.19（51 MB，压缩后 22 MB），首次启动自动解到工作目录，无需手动 push |
+| **Frida 冲突检测** | 发现目标进程里已有别人的 agent（如 EVCC 的 frida）只告警、不抢注，避免两套 agent 打架把 DuerOS 打崩 |
 
 
 **音量组编号**：`0` 媒体 · `1` 通话 · `2` 语音 · `3` 系统提示 · `4` 导航
@@ -124,7 +126,30 @@ P145-AdvancedSettings/
 
 ## 四、构建
 
+### 获取 frida-inject16（首次构建前）
+
+`assets/frida-inject16` 是 **51 MB 的独立 ELF**，不随 git 分发（`.gitignore` 已排除）。
+第一次构建前先准备它，三种方式任选：
+
+```powershell
+# 方式 1：从 Release 附件下载（推荐）
+#   https://gitee.com/magiskalive/P145-AdvancedSettings/releases
+#   下载 frida-inject16，放到 assets/ 下
+
+# 方式 2：从已部署的车机拉一份
+adb pull /data/local/p145adv/frida-inject16 assets/frida-inject16
+
+# 方式 3：从旧路径复制（如果本机存过）
+Copy-Item D:\path\to\frida-inject16 assets\ -Force
+```
+
+> ⚠️ **必须用 16.7.19**。Frida 17.x 在这台车机上会让 DuerOS（`com.baidu.che.codriver`）
+> 在 `bds-engine` 线程 SIGSEGV —— 表现为语音助手一唤醒就消失（详见技术记录 5.8）。
+>
+> 缺失时 `build.ps1` 会给出警告但继续构建，打出的 APK 不内嵌 frida，老用户需手动部署。
+
 ### 依赖
+
 
 | 组件 | 版本 / 路径 |
 |---|---|

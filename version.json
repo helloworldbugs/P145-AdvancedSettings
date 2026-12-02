@@ -1,9 +1,9 @@
 {
-  "versionCode": 17,
-  "url": "https://gitee.com/magiskalive/P145-AdvancedSettings/releases/download/v2.4.2/advanced-settings.apk",
-  "mirror": "https://github.com/helloworldbugs/P145-AdvancedSettings/releases/download/v2.4.2/advanced-settings.apk",
-  "versionName": "2.4.2",
-  "minVersionCode": 1,
-  "at": "2026-11-18",
-  "notes": "命令页按钮拆分：「清空输入」放到执行按钮旁，原「清空输出」移到输出卡片右上角"
+    "versionCode":  18,
+    "versionName":  "2.5.0",
+    "minVersionCode":  1,
+    "url":  "https://gitee.com/magiskalive/P145-AdvancedSettings/releases/download/v2.5.0/advanced-settings.apk",
+    "mirror":  "https://github.com/helloworldbugs/P145-AdvancedSettings/releases/download/v2.5.0/advanced-settings.apk",
+    "notes":  "内嵌 Frida 16.7.19（装完即用，无需手动 push 51MB）；新增 Frida 冲突检测（EVCC 也在注入时只告警不抢注）；APK 体积 82KB→22MB",
+    "at":  "2026-12-02"
 }

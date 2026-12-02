@@ -933,7 +933,7 @@ public class MainActivity extends Activity {
 
     private String aboutText() {
         return "包名　com.p145.advancedsettings\n"
-                + "版本　2.4.2 (versionCode 17)\n"
+                + "版本　2.5.0 (versionCode 18)\n"
                 + "签名　平台公签 platform.pk8 / x509.pem\n"
                 + "通道　" + adbChannel() + "（adbd root）\n"
                 + "运行时　frida-inject 16.7.19\n"
@@ -1007,10 +1007,19 @@ public class MainActivity extends Activity {
         tvRoot.setTextColor(color(st.rootOk ? R.color.ok : R.color.err));
         tvRootSub.setText(st.rootOk ? "uid=0 · adbd" : st.rootDetail);
 
-        dotFrida.setBackgroundResource(st.fridaOk ? R.drawable.dot_ok : R.drawable.dot_warn);
-        tvFrida.setText(st.fridaOk ? (st.fridaVer.isEmpty() ? "就绪" : st.fridaVer) : "缺失");
-        tvFrida.setTextColor(color(st.fridaOk ? R.color.text : R.color.warn));
-        tvFridaSub.setText(st.fridaOk ? "frida-inject16" : "需 frida-inject16");
+        if (st.fridaConflict) {
+            // 目标进程里有别人的 frida agent —— 只告警，不抢注（会崩 DuerOS）
+            dotFrida.setBackgroundResource(R.drawable.dot_warn);
+            tvFrida.setText("冲突");
+            tvFrida.setTextColor(color(R.color.warn));
+            String cd = st.conflictDetail == null ? "" : st.conflictDetail;
+            tvFridaSub.setText(cd.length() > 46 ? cd.substring(0, 46) + "…" : cd);
+        } else {
+            dotFrida.setBackgroundResource(st.fridaOk ? R.drawable.dot_ok : R.drawable.dot_warn);
+            tvFrida.setText(st.fridaOk ? (st.fridaVer.isEmpty() ? "就绪" : st.fridaVer) : "缺失");
+            tvFrida.setTextColor(color(st.fridaOk ? R.color.text : R.color.warn));
+            tvFridaSub.setText(st.fridaOk ? "frida-inject16" : "需 frida-inject16（首次启动会自动解出）");
+        }
 
         // 防火墙：5555 端口还剩几条 DROP 规则
         if (dotFw != null && tvFw != null) {
@@ -1092,7 +1101,7 @@ public class MainActivity extends Activity {
                 + Prefs.getInt(this, Prefs.K_INTERVAL, HookManager.DEFAULT_INTERVAL) + " 秒巡检"
                 : "守护已关闭或未启动");
 
-        tvFooter.setText(running ? "v2.4.2 · 守护运行中" : "v2.4.2 · 守护已停止");
+        tvFooter.setText(running ? "v2.5.0 · 守护运行中" : "v2.5.0 · 守护已停止");
 
         List<String> logs = HookManager.getLog();
         StringBuilder tail = new StringBuilder();

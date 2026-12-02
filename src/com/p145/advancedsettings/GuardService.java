@@ -85,12 +85,15 @@ public class GuardService extends Service {
         thread = new HandlerThread("adv-guard");
         thread.start();
         handler = new Handler(thread.getLooper());
-        HookManager.log("守护启动");
         handler.post(new Runnable() {
             @Override
             public void run() {
-                runBootScript();
+                // 顺序有讲究：先放行 5555 端口（后续部署都要走 root 通道），
+                // 再从 APK assets 解出 frida-inject16，最后跑用户的开机脚本
+                ensureWhitelist();
                 ensureFirewallOpen();
+                ensureInjector();
+                runBootScript();
             }
         });
         handler.post(tick);
@@ -120,6 +123,16 @@ public class GuardService extends Service {
         }
     }
     /** 执行用户配置的开机自启脚本（/data/local/p145adv/boot.sh） */
+    /** 从 APK assets 解出 frida-inject16（首次约 10 秒，之后跳过） */
+    private void ensureInjector() {
+        try {
+            String p = HookManager.ensureInjector(this);
+            HookManager.log(p == null ? "frida 解出失败" : "frida 就位");
+        } catch (Throwable t) {
+            HookManager.log("frida 解出异常: " + t);
+        }
+    }
+
     private void runBootScript() {
         boolean on = false;
         try {
