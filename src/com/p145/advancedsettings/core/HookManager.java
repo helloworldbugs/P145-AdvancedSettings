@@ -314,7 +314,11 @@ public final class HookManager {
             }
             String cmd = "for pkg in " + pkgs + "; do p=$(pidof $pkg); "
                     + "if [ -n \"$p\" ]; then "
-                    + "n=$(tr ' ' '\\n' < /proc/$p/maps 2>/dev/null | grep -c frida-agent); "
+                    // 一份 agent 在 maps 里占 4 行（r--p / r-xp / r--p / rw-p），
+                    // 必须按 inode 去重才能数出"几份 agent"，否则永远 >= 4 直接误判冲突。
+                    + "n=$(tr -s ' ' < /proc/$p/maps 2>/dev/null | grep frida-agent "
+                    + "| cut -d' ' -f5 | sort -u | wc -l); "
+
                     + "echo \"CF $pkg $n\"; fi; done; "
                     + "echo \"EV $(ls /data/local/tmp/evcc/frida/*.sh 2>/dev/null | wc -l)\"";
             String out = Root.out(cmd, 15000);
@@ -345,10 +349,9 @@ public final class HookManager {
     /**
      * 结合注入状态判断是否冲突。
      *
-     * 判据：<br>
-     *   n >= 2                -> 多份 agent，一定有别人的<br>
-     *   n == 1 且我们没注入成功 -> 别人的<br>
-     *   n == 1 且我们注入成功   -> 我们自己的，正常
+     * 判据（n = 进程内独立的 frida-agent 数量，按 memfd inode 去重）：<br>
+     *   n >= 2 -> 多份 agent，一定有别人的，冲突<br>
+     *   n <= 1 -> 不报（无法可靠区分归属，误报代价太大）
      */
     public static Conflict evaluateConflict(Status st) {
         scanAgents();
@@ -360,19 +363,15 @@ public final class HookManager {
             if (n <= 0) {
                 continue;
             }
-            boolean ours = false;
-            for (Targets.T tg : Targets.ALL) {
-                if (tg.pkg.equals(pkg)) {
-                    TS ts = st.targets.get(tg.key);
-                    ours = ts != null && ts.injected;
-                    break;
-                }
-            }
+            // 只有"同一进程里存在 2 份以上独立 agent"才算冲突。
+            //
+            // 单份时无法可靠区分"我们自己的"和"别人的"（注入命令超时但实际成功、
+            // agent 残留、状态未及时刷新等都会让 injected=false），误报代价太大，
+            // 所以单份一律不报 —— 宁可不报，也不错报。
             if (n >= 2) {
                 detail.append(pkg).append(" 有 ").append(n).append(" 份 agent; ");
-            } else if (!ours) {
-                detail.append(pkg).append(" 已有别人的 agent; ");
             }
+
         }
         if (detail.length() > 0) {
             c.found = true;

@@ -933,7 +933,7 @@ public class MainActivity extends Activity {
 
     private String aboutText() {
         return "包名　com.p145.advancedsettings\n"
-                + "版本　2.5.0 (versionCode 18)\n"
+                + "版本　2.5.1 (versionCode 19)\n"
                 + "签名　平台公签 platform.pk8 / x509.pem\n"
                 + "通道　" + adbChannel() + "（adbd root）\n"
                 + "运行时　frida-inject 16.7.19\n"
@@ -1101,7 +1101,7 @@ public class MainActivity extends Activity {
                 + Prefs.getInt(this, Prefs.K_INTERVAL, HookManager.DEFAULT_INTERVAL) + " 秒巡检"
                 : "守护已关闭或未启动");
 
-        tvFooter.setText(running ? "v2.5.0 · 守护运行中" : "v2.5.0 · 守护已停止");
+        tvFooter.setText(running ? "v2.5.1 · 守护运行中" : "v2.5.1 · 守护已停止");
 
         List<String> logs = HookManager.getLog();
         StringBuilder tail = new StringBuilder();

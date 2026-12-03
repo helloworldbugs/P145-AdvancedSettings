@@ -1,9 +1,9 @@
 {
-    "versionCode":  18,
-    "versionName":  "2.5.0",
+    "versionCode":  19,
+    "versionName":  "2.5.1",
     "minVersionCode":  1,
-    "url":  "https://gitee.com/magiskalive/P145-AdvancedSettings/releases/download/v2.5.0/advanced-settings.apk",
-    "mirror":  "https://github.com/helloworldbugs/P145-AdvancedSettings/releases/download/v2.5.0/advanced-settings.apk",
-    "notes":  "内嵌 Frida 16.7.19（装完即用，无需手动 push 51MB）；新增 Frida 冲突检测（EVCC 也在注入时只告警不抢注）；APK 体积 82KB→22MB",
-    "at":  "2026-12-02"
+    "url":  "https://gitee.com/magiskalive/P145-AdvancedSettings/releases/download/v2.5.1/advanced-settings.apk",
+    "mirror":  "https://github.com/helloworldbugs/P145-AdvancedSettings/releases/download/v2.5.1/advanced-settings.apk",
+    "notes":  "修复 Frida「假冲突」误报：一份 agent 在 /proc/maps 里占 4 行，原来按行数统计被误判成 4 份 agent；改为按 inode 去重，且只有 \u003e=2 份才报冲突",
+    "at":  "2026-12-03"
 }

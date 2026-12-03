@@ -1560,7 +1560,7 @@
                                     style="@style/T1"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="高级设置 v2.5.0"
+                                    android:text="高级设置 v2.5.1"
                                     android:textSize="24sp" />
 
                                 <TextView
@@ -1606,7 +1606,7 @@
                                         style="@style/T3"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
-                                        android:text="当前 v2.5.0" />
+                                        android:text="当前 v2.5.1" />
                                 </LinearLayout>
 
                                 <TextView
