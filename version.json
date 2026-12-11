@@ -1,9 +1,9 @@
 {
-  "versionCode": 20,
-  "versionName": "2.5.2",
-  "minVersionCode": 1,
-  "url": "https://gitee.com/magiskalive/P145-AdvancedSettings/releases/download/v2.5.2/advanced-settings.apk",
-  "mirror": "https://github.com/helloworldbugs/P145-AdvancedSettings/releases/download/v2.5.2/advanced-settings.apk",
-  "notes": "命令页新增「粘贴」按钮（读系统剪贴板）；执行前自动剥离 adb shell 前缀，可直接粘贴 PC 上的 adb 命令运行",
-  "at": "2026-12-11"
+    "versionCode":  21,
+    "versionName":  "2.5.3",
+    "minVersionCode":  1,
+    "url":  "https://gitee.com/magiskalive/P145-AdvancedSettings/releases/download/v2.5.3/advanced-settings.apk",
+    "mirror":  "https://github.com/helloworldbugs/P145-AdvancedSettings/releases/download/v2.5.3/advanced-settings.apk",
+    "notes":  "关于页补作者署名（神楽），去掉无意义的本机文档路径",
+    "at":  "2026-12-11"
 }

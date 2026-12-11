@@ -1006,14 +1006,14 @@ public class MainActivity extends Activity {
     }
 
     private String aboutText() {
-        return "包名　com.p145.advancedsettings\n"
-                + "版本　2.5.2 (versionCode 20)\n"
+        return "作者　神楽（magiskalive）\n"
+                + "包名　com.p145.advancedsettings\n"
+                + "版本　2.5.3 (versionCode 21)\n"
                 + "签名　平台公签 platform.pk8 / x509.pem\n"
                 + "通道　" + adbChannel() + "（adbd root）\n"
                 + "运行时　frida-inject 16.7.19\n"
                 + "工作目录　/data/local/p145adv\n"
-                + "状态文件　/data/local/p145adv/status.json\n"
-                + "文档　D:\\ARM\\Auto\\P145车机改造记录.md";
+                + "状态文件　/data/local/p145adv/status.json";
     }
 
     private void applyPrefs() {
@@ -1175,7 +1175,7 @@ public class MainActivity extends Activity {
                 + Prefs.getInt(this, Prefs.K_INTERVAL, HookManager.DEFAULT_INTERVAL) + " 秒巡检"
                 : "守护已关闭或未启动");
 
-        tvFooter.setText(running ? "v2.5.2 · 守护运行中" : "v2.5.2 · 守护已停止");
+        tvFooter.setText(running ? "v2.5.3 · 守护运行中" : "v2.5.3 · 守护已停止");
 
         List<String> logs = HookManager.getLog();
         StringBuilder tail = new StringBuilder();
