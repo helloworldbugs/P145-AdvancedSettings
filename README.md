@@ -35,7 +35,7 @@
 | 开机自启 | 监听 `BOOT_COMPLETED` / `LOCKED_BOOT_COMPLETED` + 车厂广播，开机自动拉起守护并注入 |
 | **端口防火墙自愈** | 车机 `setup_eth.sh` 每次开机封 5555，本 App 走 IPv6 回环绕过并定期删规则，外部 adb / scrcpy 直接可用 |
 | **性能监控** | 任务管理器风格表格：整机 CPU、内存 PSS、存储已用/总量、上下行实时速率，点表头排序 |
-| **命令终端** | Apps 内以 root 执行任意 shell 命令，输出可复制；可配置开机自启脚本 |
+| **命令终端** | Apps 内以 root 执行任意 shell 命令，输出可复制；支持从剪贴板粘贴、自动剥离 `adb shell` 前缀；可配置开机自启脚本 |
 | **检查更新** | 读 Gitee 的 `version.json`，有新版直接下载并 `pm install -r` 静默安装 |
 | 广播 / 命令文件 | `am broadcast -a com.p145.adv.XXX`，或往 `/data/local/p145adv/cmd` 写一行命令 |
 | 状态可视化 | ADB 通道 / Root / Frida 运行时 / 防火墙 / 每个目标进程的注入状态与 PID |

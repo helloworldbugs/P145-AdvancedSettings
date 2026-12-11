@@ -1,9 +1,9 @@
 {
-    "versionCode":  19,
-    "versionName":  "2.5.1",
-    "minVersionCode":  1,
-    "url":  "https://gitee.com/magiskalive/P145-AdvancedSettings/releases/download/v2.5.1/advanced-settings.apk",
-    "mirror":  "https://github.com/helloworldbugs/P145-AdvancedSettings/releases/download/v2.5.1/advanced-settings.apk",
-    "notes":  "修复 Frida「假冲突」误报：一份 agent 在 /proc/maps 里占 4 行，原来按行数统计被误判成 4 份 agent；改为按 inode 去重，且只有 \u003e=2 份才报冲突",
-    "at":  "2026-12-03"
+  "versionCode": 20,
+  "versionName": "2.5.2",
+  "minVersionCode": 1,
+  "url": "https://gitee.com/magiskalive/P145-AdvancedSettings/releases/download/v2.5.2/advanced-settings.apk",
+  "mirror": "https://github.com/helloworldbugs/P145-AdvancedSettings/releases/download/v2.5.2/advanced-settings.apk",
+  "notes": "命令页新增「粘贴」按钮（读系统剪贴板）；执行前自动剥离 adb shell 前缀，可直接粘贴 PC 上的 adb 命令运行",
+  "at": "2026-12-11"
 }

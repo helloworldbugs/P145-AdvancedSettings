@@ -1334,6 +1334,20 @@
                                         android:textStyle="bold" />
 
                                     <TextView
+                                        android:id="@+id/btn_paste"
+                                        android:layout_width="wrap_content"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginLeft="20dp"
+                                        android:background="@drawable/btn_ghost"
+                                        android:paddingLeft="22dp"
+                                        android:paddingTop="10dp"
+                                        android:paddingRight="22dp"
+                                        android:paddingBottom="10dp"
+                                        android:text="粘贴"
+                                        android:textColor="@color/accent"
+                                        android:textSize="15sp" />
+
+                                    <TextView
                                         android:id="@+id/btn_clear_in"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
@@ -1560,7 +1574,7 @@
                                     style="@style/T1"
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="高级设置 v2.5.1"
+                                    android:text="高级设置 v2.5.2"
                                     android:textSize="24sp" />
 
                                 <TextView
@@ -1606,7 +1620,7 @@
                                         style="@style/T3"
                                         android:layout_width="wrap_content"
                                         android:layout_height="wrap_content"
-                                        android:text="当前 v2.5.1" />
+                                        android:text="当前 v2.5.2" />
                                 </LinearLayout>
 
                                 <TextView

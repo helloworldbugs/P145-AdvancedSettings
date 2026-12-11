@@ -514,6 +514,12 @@ public class MainActivity extends Activity {
                 runCmd();
             }
         });
+        findViewById(R.id.btn_paste).setOnClickListener(new View.OnClickListener() {
+            @Override
+            public void onClick(View v) {
+                pasteFromClipboard();
+            }
+        });
         findViewById(R.id.btn_clear_in).setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {
@@ -574,13 +580,81 @@ public class MainActivity extends Activity {
         updateBootState();
     }
 
+    /** 从系统剪贴板粘贴到命令输入框（光标放到末尾） */
+    private void pasteFromClipboard() {
+        try {
+            ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm == null || !cm.hasPrimaryClip()) {
+                tvCmdState.setText("剪贴板是空的");
+                return;
+            }
+            ClipData clip = cm.getPrimaryClip();
+            if (clip == null || clip.getItemCount() == 0) {
+                tvCmdState.setText("剪贴板是空的");
+                return;
+            }
+            CharSequence cs = clip.getItemAt(0).coerceToText(this);
+            String text = cs == null ? "" : cs.toString().trim();
+            if (text.isEmpty()) {
+                tvCmdState.setText("剪贴板是空的");
+                return;
+            }
+            edtCmd.setText(text);
+            edtCmd.setSelection(edtCmd.getText().length());
+            tvCmdState.setText(stripAdbShell(text).equals(text)
+                    ? "已粘贴" : "已粘贴（执行时会剥离 adb shell 前缀）");
+        } catch (Throwable e) {
+            tvCmdState.setText("粘贴失败: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 剥掉命令开头的 adb shell 前缀。
+     *
+     * 本 App 的执行通道本身就是一个 root adb shell，再套一层 adb shell 只会报
+     * adb: not found。支持这几种写法：
+     *   adb shell id
+     *   adb -s 10.0.0.1:5555 shell id
+     *   adb shell "id"   ->  id
+     * 前面有空格也能处理（先 trim）。
+     */
+    private static String stripAdbShell(String raw) {
+        if (raw == null) {
+            return "";
+        }
+        String s = raw.trim();
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("^adb(?:\\s+-s(?:\\s+)?\\S+)?\\s+shell(?:\\s+([\\s\\S]*))?$")
+                .matcher(s);
+        if (!m.find()) {
+            return s;
+        }
+        String rest = m.group(1);
+        rest = rest == null ? "" : rest.trim();
+        // 去掉包在外面的成对引号：adb shell "id" -> id
+        if (rest.length() >= 2) {
+            char c0 = rest.charAt(0);
+            char c1 = rest.charAt(rest.length() - 1);
+            boolean dq = c0 == '"' && c1 == '"';
+            boolean sq = c0 == 39 && c1 == 39;
+            if (dq || sq) {
+                rest = rest.substring(1, rest.length() - 1).trim();
+            }
+        }
+        return rest;
+    }
+
     private void runCmd() {
-        final String cmd = edtCmd.getText().toString().trim();
+        // 兼容从别处复制来的 `adb shell xxx`：本机执行通道本身就是 root shell，
+        // 这个前缀留着会被当普通命令跑（adb: not found），所以先剥掉。
+        final String raw = edtCmd.getText().toString().trim();
+        final String cmd = stripAdbShell(raw);
+        final boolean stripped = !cmd.equals(raw);
         if (cmd.isEmpty()) {
-            tvCmdState.setText("先输入命令");
+            tvCmdState.setText(raw.isEmpty() ? "先输入命令" : "剥掉 adb shell 前缀后为空");
             return;
         }
-        tvCmdState.setText("执行中…");
+        tvCmdState.setText(stripped ? "执行中…（已剥离 adb shell 前缀）" : "执行中…");
         pool.execute(new Runnable() {
             @Override
             public void run() {
@@ -597,7 +671,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void run() {
                         tvCmdOut.setText(text.length() > 20000 ? text.substring(0, 20000) + "\n…(截断)" : text);
-                        tvCmdState.setText("完成 " + cost + " ms");
+                        tvCmdState.setText("完成 " + cost + " ms" + (stripped ? " · 已剥离 adb shell" : ""));
                     }
                 });
             }
@@ -933,7 +1007,7 @@ public class MainActivity extends Activity {
 
     private String aboutText() {
         return "包名　com.p145.advancedsettings\n"
-                + "版本　2.5.1 (versionCode 19)\n"
+                + "版本　2.5.2 (versionCode 20)\n"
                 + "签名　平台公签 platform.pk8 / x509.pem\n"
                 + "通道　" + adbChannel() + "（adbd root）\n"
                 + "运行时　frida-inject 16.7.19\n"
@@ -1101,7 +1175,7 @@ public class MainActivity extends Activity {
                 + Prefs.getInt(this, Prefs.K_INTERVAL, HookManager.DEFAULT_INTERVAL) + " 秒巡检"
                 : "守护已关闭或未启动");
 
-        tvFooter.setText(running ? "v2.5.1 · 守护运行中" : "v2.5.1 · 守护已停止");
+        tvFooter.setText(running ? "v2.5.2 · 守护运行中" : "v2.5.2 · 守护已停止");
 
         List<String> logs = HookManager.getLog();
         StringBuilder tail = new StringBuilder();
